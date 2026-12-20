@@ -1,47 +1,26 @@
 # CyCapture
 
-[![Cynthia](https://img.shields.io/github/v/release/serenagrace/cynthia?label=Cynthia)](https://github.com/serenagrace/cynthia)
-[![Tests](https://github.com/serenagrace/cycapture/actions/workflows/tests.yml/badge.svg)](https://github.com/serenagrace/cycapture/actions/workflows/tests.yml)
+Capture-card video/audio and shared media rings for Cynthia.
 
-CyCapture provides capture-card video and audio for Cynthia, including shared
-frame and audio rings.
+## Getting started
 
-## Installation
-
-Install the system packages for your platform:
-
-```bash
-# Debian / Ubuntu
-sudo apt install ffmpeg v4l-utils usbutils
-
-# Arch Linux
-sudo pacman -S ffmpeg v4l-utils usbutils
-```
-
-Install Cynthia 2.0.4 or a compatible later 2.x version with Python 3.11,
-add CyCapture to `plugins.toml`, and restart as the non-root
-virtual-environment owner:
+Use a compatible Cynthia 2.x release and Python 3.11. Install `ffmpeg`,
+`v4l-utils`, and `usbutils`, then merge into `plugins.toml` and restart:
 
 ```toml
 plugins = ["serenagrace/cycapture"]
 ```
 
-Shorthand requires Cynthia 2.0.3 or later. Merge entries into your existing
-`plugins` array. Older hosts require explicitly named `[[plugins]]`
-entries with full GitHub URLs.
+Install through Cynthia's non-root environment. Configure the existing `uvc`
+and `audio` sections; verify device access with `v4l2-ctl --list-devices`.
 
-The existing `uvc` and `audio` configuration sections remain unchanged. Set
-`ELGATO_USB_ID` in the working-directory `.env` to enable USB reset, and
-optionally set `AUDIO_DEVICE` to override automatic ALSA device discovery.
+## FAQ
 
-See Cynthia's [plugin guide](https://github.com/serenagrace/cynthia/blob/master/docs/plugins.md)
-for installation and updates.
+**USB reset or custom audio?** Set `ELGATO_USB_ID` and, optionally,
+`AUDIO_DEVICE` in Cynthia's private working-directory `.env`.
 
-## Development
+**Does this provide a viewer or shiny detection?** No. Add CyStream for browser
+streaming or CyCV for scene matching and supported hunts.
 
-Install the Python 3.11 development dependencies, then run
-`env/bin/pre-commit install --install-hooks` to enable formatting checks on
-commits and pushes. Activate `env` before running `bin/black.sh` to format the
-project.
-
-Licensed under GPL-3.0-or-later; see [LICENSE](LICENSE).
+[Capture guide](https://serenegrace.io/docs/cynthia/plugins/cycapture/).
+Licensed under [GPL-3.0-or-later](LICENSE).
