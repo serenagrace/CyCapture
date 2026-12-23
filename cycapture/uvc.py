@@ -38,6 +38,8 @@ class UVCDaemon(Daemon):
 
     IPC_SERVICE = True
     WORKER_IPC = True
+    SUSPENDABLE_WORKER = True
+    WORKLOAD_NAME = "capture"
     CONFIG_SECTION = "uvc"
     HOT_CONFIG_KEYS = ("freeze_seconds",)
     AUTO_RESTART = True

@@ -56,6 +56,9 @@ class FreezeWatch:
 
 
 class CapturePolicy:
+    PROCESS_TARGET = "capture"
+    PROCESS_STOP_IF_INACTIVE = True
+
     def __init__(self, manager, name):
         self.manager = manager
         self.name = name
@@ -63,6 +66,25 @@ class CapturePolicy:
 
     def initialize(self):
         init_settings(self.manager.uns, self.manager.context.config)
+        state = getattr(self.manager, "process_state", None)
+        self.manager.uns.capture_suspended = bool(
+            state is not None and self.PROCESS_TARGET in state.stopped
+        )
+
+    async def process_status(self):
+        state = await self.manager.request(self.name, "workload_status", timeout=5)
+        return {"running": state["running"]}
+
+    async def process_stop(self):
+        self.manager.uns.capture_suspended = True
+        return await self.manager.request(self.name, "suspend_workload", timeout=15)
+
+    async def process_start(self):
+        return await self.manager.request(self.name, "resume_workload", timeout=15)
+
+    async def process_started(self):
+        self.manager.uns.capture_resumed_ns = time.time_ns()
+        self.manager.uns.capture_suspended = False
 
     def configure(self, settings, failures):
         manager = self.manager
@@ -92,6 +114,7 @@ class CapturePolicy:
             or manager.resources.get("cycapture.video") is None
             or not daemon.process.is_alive()
             or not daemon.ns.run
+            or getattr(daemon.ns, "workload_suspended", False)
         ):
             return []
         last = max(
@@ -133,6 +156,7 @@ class CapturePolicy:
             daemon is None
             or manager.resources.get("cycapture.video") is None
             or not daemon.process.is_alive()
+            or getattr(daemon.ns, "workload_suspended", False)
         ):
             return None
         timeout = float(manager.context.config.get("uvc.freeze_seconds", 120))

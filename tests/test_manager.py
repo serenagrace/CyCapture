@@ -3,9 +3,96 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import pytest
 from cynthia.daemons.dman import DMan
 
 from cycapture.manager import CapturePolicy, FreezeWatch
+
+
+def test_capture_resume_marks_time_before_revealing_the_feed(monkeypatch):
+    async def run():
+        uns = SimpleNamespace(capture_suspended=True)
+
+        async def request(*args, **kwargs):
+            assert uns.capture_suspended
+            return {"running": True}
+
+        monkeypatch.setattr("cycapture.manager.time.time_ns", lambda: 12345)
+        policy = CapturePolicy(SimpleNamespace(uns=uns, request=request), "capture")
+        await policy.process_start()
+        assert uns.capture_suspended
+        assert not hasattr(uns, "capture_resumed_ns")
+        await policy.process_started()
+        assert not uns.capture_suspended
+        assert uns.capture_resumed_ns == 12345
+
+    asyncio.run(run())
+
+
+def test_capture_feed_stays_suspended_if_host_cannot_save_resume(tmp_path, monkeypatch):
+    process_control = pytest.importorskip("cynthia.daemons.process_control")
+    process_state = pytest.importorskip("cynthia.daemons.process_state")
+
+    async def run():
+        state = process_state.ProcessState(tmp_path / "process-state.json")
+        state.stopped.add("capture")
+        state.save()
+        uns = SimpleNamespace(capture_suspended=True)
+        manager = SimpleNamespace(
+            process_state=state,
+            uns=uns,
+            request=AsyncMock(return_value={"running": True}),
+        )
+        policy = CapturePolicy(manager, "UVCDaemon")
+        manager.manager_policies = {"capture": policy}
+        control = process_control.ProcessControl(manager)
+        original_save = state.save
+
+        def fail_save():
+            raise OSError("disk unavailable")
+
+        monkeypatch.setattr(state, "save", fail_save)
+        with pytest.raises(OSError, match="disk unavailable"):
+            await control.start("capture")
+        assert uns.capture_suspended
+        assert process_state.ProcessState(state.path).stopped == {"capture"}
+        monkeypatch.setattr(state, "save", original_save)
+        await control.start("capture")
+        assert not uns.capture_suspended
+        assert uns.capture_resumed_ns > 0
+        assert not process_state.ProcessState(state.path).stopped
+
+    asyncio.run(run())
+
+
+def test_stopping_inactive_capture_sets_shared_suspension(tmp_path):
+    process_control = pytest.importorskip("cynthia.daemons.process_control")
+    process_state = pytest.importorskip("cynthia.daemons.process_state")
+
+    async def run():
+        class Guard:
+            async def process_stream_guard(self):
+                return False
+
+        async def request(peer, operation, **arguments):
+            if operation == "workload_status":
+                return {"running": False}
+            return {"suspended": True}
+
+        state = process_state.ProcessState(tmp_path / "process-state.json")
+        uns = SimpleNamespace(capture_suspended=False)
+        manager = SimpleNamespace(
+            process_state=state, uns=uns, request=AsyncMock(side_effect=request)
+        )
+        manager.manager_policies = {
+            "capture": CapturePolicy(manager, "UVCDaemon"),
+            "guard": Guard(),
+        }
+        await process_control.ProcessControl(manager).stop("capture")
+        assert uns.capture_suspended
+        assert process_state.ProcessState(state.path).stopped == {"capture"}
+
+    asyncio.run(run())
 
 
 def test_stalled_daemons_detects_stale_frames_and_heartbeat():

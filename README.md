@@ -4,7 +4,7 @@ Capture-card video/audio and shared media rings for Cynthia.
 
 ## Getting started
 
-Use a compatible Cynthia 2.x release and Python 3.11. Install `ffmpeg`,
+Use Cynthia 2.3+ and Python 3.11. Install `ffmpeg`,
 `v4l-utils`, and `usbutils`, then merge into `plugins.toml` and restart:
 
 ```toml
